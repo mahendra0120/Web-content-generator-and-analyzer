@@ -1,7 +1,7 @@
 [project]
-name = "sentiment-analyzer"
+name = "web-content-generator-and-analyzer"
 version = "0.1.0"
-description = "Add your description here"
+description = "An AI REST API content generation and analysis web app that generate content from the user given topic and analyzes the readability as well as the sentiment of the generated content"
 readme = "README.md"
 authors = [
     { name = "Mahendra", email = "1234567+username@users.noreply.github.com." }
@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
-sentiment-analyzer = "sentiment_analyzer:main"
+web-content-generator-and-analyzer = "web-content-generator-and-analyzer:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
