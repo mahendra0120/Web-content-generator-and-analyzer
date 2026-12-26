@@ -111,7 +111,7 @@ def content_generation(request_id: str, topic: str) -> None:
                     model="nvidia/nemotron-3.5-super-vl:free",
                     messages=[
                         {"role": "system", "content": "You are a helpful assistant"},
-                        {"role": "user", "content": f"Write a detailed article about {topic}"},
+                        {"role": "user", "content": f"Write a detailed article about {topic}. Strip any Markdown tags."},
                     ],
                     stream=True
                 )
