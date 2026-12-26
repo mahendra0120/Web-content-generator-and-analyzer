@@ -1,0 +1,32 @@
+[project]
+name = "sentiment-analyzer"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mahendra", email = "1234567+username@users.noreply.github.com." }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "asyncio>=4.0.0",
+    "dotenv>=0.9.9",
+    "fastapi>=0.168.3",
+    "jinja2>=3.1.6",
+    "openai>=3.74.1",
+    "psycopg>=3.3.10",
+    "pydantic>=2.14.4",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.1.10",
+    "starlette>=1.11.2",
+    "textstat>=0.7.13",
+    "typesafe-sdk>=0.7.6",
+    "typing>=3.10.0.0",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+sentiment-analyzer = "sentiment_analyzer:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

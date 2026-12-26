@@ -1,0 +1,342 @@
+<!-- templates/index2.html -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Content Generator and Analyzer</title>
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            padding-top: 56px;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .form-section {
+            margin-bottom: 40px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .result-section {
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f1f1f1;
+        }
+        #generated-content {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">AI Content &amp; Analysis</a>
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ml-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#content-section">Generate Content</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#analysis-section">Analyze Content</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#result-section">Results</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <h1 class="mb-4 text-center">AI-Powered Content Generator and Analyzer</h1>
+
+        <div id="content-section" class="form-section">
+            <h2>Generate Content</h2>
+            <form id="content-form">
+                <div class="form-group">
+                    <label for="topic">Enter Topic</label>
+                    <input type="text" class="form-control" id="topic" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="generate-btn">Generate Content</button>
+                <span id="generate-status" class="ml-2 text-muted small"></span>
+            </form>
+        </div>
+
+        <div id="analysis-section" class="form-section">
+            <h2>Analyze Content</h2>
+            <form id="analyze-form">
+                <div class="form-group">
+                    <label for="content">Enter Content for Analysis</label>
+                    <textarea class="form-control" id="content" rows="4" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" id="analyse-btn">Analyze Content</button>
+                <button type="button" class="btn btn-secondary" id="import-content">Import Generated Content</button>
+                <span id="analyse-status" class="ml-2 text-muted small"></span>
+            </form>
+        </div>
+
+        <div id="result-section" class="result-section">
+            <h2>Results</h2>
+            <div class="mb-4">
+                <h3>Generated Content</h3>
+                <p id="generated-content"></p>
+            </div>
+            <div>
+                <h3>Analysis Results</h3>
+                <ul>
+                    <li>Readability: <span id="readability"></span></li>
+                    <li>Sentiment: <span id="sentiment"></span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let generateES = null;
+        let generatePollTimer = null;
+        let analyseES = null;
+        let analysePollTimer = null;
+        let currentTopic = null;
+
+        function stopGenerateWatchers() {
+            if (generateES) {
+                generateES.close();
+                generateES = null;
+            }
+            if (generatePollTimer) {
+                clearInterval(generatePollTimer);
+                generatePollTimer = null;
+            }
+        }
+
+        function stopAnalyseWatchers() {
+            if (analyseES) {
+                analyseES.close();
+                analyseES = null;
+            }
+            if (analysePollTimer) {
+                clearInterval(analysePollTimer);
+                analysePollTimer = null;
+            }
+        }
+
+        function applyCachedAnalysis(analysis) {
+            const readabilityEl = document.getElementById('readability');
+            const sentimentEl = document.getElementById('sentiment');
+            const statusEl = document.getElementById('analyse-status');
+
+            if (analysis && analysis.status === 'completed') {
+                readabilityEl.innerText = analysis.readability ?? '';
+                sentimentEl.innerText = analysis.sentiment ?? '';
+                statusEl.textContent = 'Loaded from DB';
+            } else {
+                readabilityEl.innerText = '';
+                sentimentEl.innerText = '';
+                statusEl.textContent = '';
+            }
+        }
+
+        function pollGenerateFallback(requestId, statusEl, outputEl, btnEl) {
+            stopGenerateWatchers();
+            statusEl.textContent = 'Polling for updates...';
+
+            generatePollTimer = setInterval(async () => {
+                try {
+                    const res = await fetch(`/generate/${requestId}`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+
+                    if (data.generated_text) {
+                        outputEl.innerText = data.generated_text;
+                    }
+                    statusEl.textContent = `Status: ${data.status}`;
+
+                    if (data.status === 'completed') {
+                        applyCachedAnalysis(data.analysis);
+                        stopGenerateWatchers();
+                        btnEl.disabled = false;
+                    } else if (data.status === 'failed') {
+                        statusEl.textContent = `Failed: ${data.error || 'Unknown error'}`;
+                        stopGenerateWatchers();
+                        btnEl.disabled = false;
+                    }
+                } catch (err) {
+                    statusEl.textContent = `Polling error: ${err.message}`;
+                }
+            }, 1000);
+        }
+
+        function pollAnalyseFallback(requestId, statusEl, readabilityEl, sentimentEl, btnEl) {
+            stopAnalyseWatchers();
+            statusEl.textContent = 'Polling for updates...';
+
+            analysePollTimer = setInterval(async () => {
+                try {
+                    const res = await fetch(`/analyse/${requestId}`);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+
+                    if (data.readability !== null) readabilityEl.innerText = data.readability;
+                    if (data.sentiment !== null) sentimentEl.innerText = data.sentiment;
+                    statusEl.textContent = `Status: ${data.status}`;
+
+                    if (data.status === 'completed') {
+                        stopAnalyseWatchers();
+                        btnEl.disabled = false;
+                    } else if (data.status === 'failed') {
+                        statusEl.textContent = `Failed: ${data.error || 'Unknown error'}`;
+                        stopAnalyseWatchers();
+                        btnEl.disabled = false;
+                    }
+                } catch (err) {
+                    statusEl.textContent = `Polling error: ${err.message}`;
+                }
+            }, 1000);
+        }
+
+        document.getElementById('content-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            stopGenerateWatchers();
+
+            const topic = document.getElementById('topic').value.trim();
+            currentTopic = topic;
+
+            const statusEl = document.getElementById('generate-status');
+            const outputEl = document.getElementById('generated-content');
+            const btnEl = document.getElementById('generate-btn');
+
+            outputEl.innerText = '';
+            applyCachedAnalysis(null);
+            statusEl.textContent = 'Submitting...';
+            btnEl.disabled = true;
+
+            try {
+                const response = await fetch('/generate/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ topic })
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const { request_id, status } = await response.json();
+                statusEl.textContent = `Status: ${status}`;
+
+                generateES = new EventSource(`/generate/${request_id}/stream`);
+
+                generateES.addEventListener('status', (event) => {
+                    const data = JSON.parse(event.data);
+                    statusEl.textContent = `Status: ${data.status}`;
+                });
+
+                generateES.addEventListener('delta', (event) => {
+                    const data = JSON.parse(event.data);
+                    outputEl.innerText = data.generated_text;
+                });
+
+                generateES.addEventListener('complete', (event) => {
+                    const data = JSON.parse(event.data);
+                    outputEl.innerText = data.generated_text;
+                    applyCachedAnalysis(data.analysis);
+                    statusEl.textContent = 'Status: completed';
+                    stopGenerateWatchers();
+                    btnEl.disabled = false;
+                });
+
+                generateES.addEventListener('error', (event) => {
+                    if (event.data) {
+                        const data = JSON.parse(event.data);
+                        statusEl.textContent = `Failed: ${data.error || 'Unknown error'}`;
+                        stopGenerateWatchers();
+                        btnEl.disabled = false;
+                        return;
+                    }
+                    pollGenerateFallback(request_id, statusEl, outputEl, btnEl);
+                });
+            } catch (err) {
+                statusEl.textContent = `Error: ${err.message}`;
+                btnEl.disabled = false;
+            }
+        });
+
+        document.getElementById('analyze-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            stopAnalyseWatchers();
+
+            const content = document.getElementById('content').value.trim();
+            const statusEl = document.getElementById('analyse-status');
+            const readabilityEl = document.getElementById('readability');
+            const sentimentEl = document.getElementById('sentiment');
+            const btnEl = document.getElementById('analyse-btn');
+
+            readabilityEl.innerText = '';
+            sentimentEl.innerText = '';
+            statusEl.textContent = 'Submitting...';
+            btnEl.disabled = true;
+
+            try {
+                const payload = { content };
+                if (currentTopic) {
+                    payload.topic = currentTopic;
+                }
+
+                const response = await fetch('/analyse/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const { request_id, status } = await response.json();
+                statusEl.textContent = `Status: ${status}`;
+
+                analyseES = new EventSource(`/analyse/${request_id}/stream`);
+
+                analyseES.addEventListener('progress', (event) => {
+                    const data = JSON.parse(event.data);
+                    statusEl.textContent = `Status: ${data.status}`;
+                    if (data.readability !== null) readabilityEl.innerText = data.readability;
+                    if (data.sentiment !== null) sentimentEl.innerText = data.sentiment;
+                });
+
+                analyseES.addEventListener('complete', (event) => {
+                    const data = JSON.parse(event.data);
+                    if (data.readability !== null) readabilityEl.innerText = data.readability;
+                    if (data.sentiment !== null) sentimentEl.innerText = data.sentiment;
+                    statusEl.textContent = 'Status: completed';
+                    stopAnalyseWatchers();
+                    btnEl.disabled = false;
+                });
+
+                analyseES.addEventListener('error', (event) => {
+                    if (event.data) {
+                        const data = JSON.parse(event.data);
+                        statusEl.textContent = `Failed: ${data.error || 'Unknown error'}`;
+                        stopAnalyseWatchers();
+                        btnEl.disabled = false;
+                        return;
+                    }
+                    pollAnalyseFallback(request_id, statusEl, readabilityEl, sentimentEl, btnEl);
+                });
+            } catch (err) {
+                statusEl.textContent = `Error: ${err.message}`;
+                btnEl.disabled = false;
+            }
+        });
+
+        document.getElementById('import-content').addEventListener('click', () => {
+            const generatedContent = document.getElementById('generated-content').innerText;
+            document.getElementById('content').value = generatedContent;
+            const topicValue = document.getElementById('topic').value.trim();
+            if (topicValue) {
+                currentTopic = topicValue;
+            }
+        });
+    </script>
+</body>
+</html>
