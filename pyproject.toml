@@ -1,7 +1,7 @@
 [project]
 name = "web-content-generator-and-analyzer"
 version = "0.1.0"
-description = "An AI REST API content generation and analysis web app that generate content from the user given topic and analyzes the readability as well as the sentiment of the generated content"
+description = "An AI REST API content generation and analysis web app that generates content from the user given topic and analyzes the readability as well as the sentiment of the generated content"
 readme = "README.md"
 authors = [
     { name = "Mahendra", email = "1234567+username@users.noreply.github.com." }
